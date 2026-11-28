@@ -26,9 +26,9 @@ if __name__ == "__main__":
         print("Usage: python judge.py <source.py> <input.txt> <expected.txt>", file=sys.stderr)
         sys.exit(1)
     
-    source_path = Path(sys.argv[1]).resolve()
-    input_path = Path(sys.argv[2]).resolve()
-    expected_output_path = Path(sys.argv[3]).resolve()
+    source_path = Path(sys.argv[1]).resolve() #submitted python program
+    input_path = Path(sys.argv[2]).resolve() #input to the submitted program
+    expected_output_path = Path(sys.argv[3]).resolve() #path to the expected output file
 
     result = judge_one(source_path,input_path,expected_output_path,2)
     print(json.dumps(result))
