@@ -6,7 +6,7 @@ The project currently covers three tasks:
 
 - **[Task 1 — Sandboxed Runner (`runner.py`)](tasks/task1_runner.md):** Runs untrusted Python code inside an isolated Docker container with strict CPU, memory, and capability constraints.
 - **[Task 2 — One-Test-Case Judge (`judge.py`)](tasks/task2_judge.md):** Wraps the runner to evaluate a submission against expected test output and yields a formal verdict.
-- **[Task 3 — Automated Judge Tests](#task-3-automated-judge-tests-in-progress):** Tests judge decisions without Docker. In progress: 3 of 8 required checks are implemented and passing.
+- **[Task 3 — Automated Judge Tests](#task-3-automated-judge-tests-complete):** Tests judge decisions without Docker. Complete: all 8 required checks are implemented and passing.
 
 ---
 
@@ -133,7 +133,7 @@ python3 judge.py examples/input_sum.py test_cases/sum/input.txt test_cases/sum/e
 
 ---
 
-## Task 3: Automated Judge Tests (in progress)
+## Task 3: Automated Judge Tests (complete)
 
 The tests in `tasks/tests/test_judge.py` call the real `judge.judge_one()` while
 patching `judge.run_python`. The replacement returns a prepared execution
@@ -163,16 +163,21 @@ python3 -m unittest tests.test_judge.TestJudge.test_matching_output -v
 | `OK` plus matching output gives `ACCEPTED` | Passing: `test_matching_output` |
 | `OK` plus different output gives `WRONG_ANSWER` | Passing: `test_wrong_output` |
 | Missing final newline gives `WRONG_ANSWER` | Passing: `test_missing_final_newline` |
-| `RUNTIME_ERROR` propagates | Not implemented yet |
-| `TIME_LIMIT_EXCEEDED` propagates | Not implemented yet |
-| `INTERNAL_ERROR` propagates | Not implemented yet |
-| Runner is called exactly once | Not implemented yet |
-| Input-file contents and timeout are forwarded correctly | Not implemented yet |
+| `RUNTIME_ERROR` propagates | Passing: `test_runtime_error_propagates` |
+| `TIME_LIMIT_EXCEEDED` propagates | Passing: `test_timeout_propagates` |
+| `INTERNAL_ERROR` propagates | Passing: `test_internal_error_propagates` |
+| Runner is called exactly once | Passing: `test_run_python_called_once` |
+| Input-file contents and timeout are forwarded correctly | Passing: `test_input_and_timeout_forwarded` |
 
-The current three tests passed in review with external process launches blocked.
+All eight tests passed in review with external process launches blocked, and
+the documented discovery command also passes.
 The missing-newline case compares fake stdout `"12"` against expected `"12\n"`;
 it protects the exact-comparison rule from accidental whitespace cleanup.
 
-Task 3 is not complete until all eight checks are implemented and passing.
+The forwarding test also checks that leading whitespace and the final newline
+are preserved and that a supplied timeout of `0.75` reaches the runner unchanged.
+It uses `assert_called_once_with` to inspect the actual recorded call.
+
+Task 3 is complete: all eight required checks are implemented and passing.
 These unit tests check judge behavior; real Docker execution and cleanup are
 covered separately by the Task 1 and Task 2 demonstrations.
