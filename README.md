@@ -1,12 +1,13 @@
-# Python Docker Runner and One-Test-Case Judge
+# Python Docker Runner and Judge
 
-A learning project that executes Python source files inside restricted Docker containers, supplies standard input, and reports execution results as JSON. A judge layer builds upon the runner to evaluate submissions against test cases using exact output comparison. These restrictions do not establish a complete security boundary for hostile code.
+A learning project that executes Python source files inside restricted Docker containers, supplies standard input, and reports execution results as JSON. The judge supports exact output comparison for one case and ordered execution of multiple cases, stopping at the first failure. These restrictions do not establish a complete security boundary for hostile code.
 
-The project currently covers three tasks:
+The project currently covers four tasks:
 
 - **[Task 1 — Sandboxed Runner (`runner.py`)](tasks/task1_runner.md):** Runs untrusted Python code inside an isolated Docker container with strict CPU, memory, and capability constraints.
 - **[Task 2 — One-Test-Case Judge (`judge.py`)](tasks/task2_judge.md):** Wraps the runner to evaluate a submission against expected test output and yields a formal verdict.
 - **[Task 3 — Automated Judge Tests](#task-3-automated-judge-tests-complete):** Tests judge decisions without Docker. Complete: all 8 required checks are implemented and passing.
+- **[Task 4 — Multiple Cases](#task-4-multiple-cases-complete):** Reuses the single-case judge, preserves the first failure, and leaves subsequent cases uncalled. Complete: both required tests pass.
 
 ---
 
@@ -26,7 +27,7 @@ From the repository root, change directory to `tasks/` before running commands:
 cd tasks
 ```
 
-The Task 3 unit tests require only Python's standard library. Docker does not
+The Task 3 and Task 4 unit tests require only Python's standard library. Docker does not
 need to be installed or running for those tests; no `pytest` installation is
 needed.
 
@@ -39,12 +40,12 @@ SidCode/
 ├── README.md                 # Main overview and quickstart (this file)
 ├── tasks/
 │   ├── runner.py             # Task 1: Sandboxed execution engine
-│   ├── judge.py              # Task 2: Single-test-case judge
+│   ├── judge.py              # Tasks 2 and 4: Single-case and multiple-case judging
 │   ├── task1_runner.md       # Task 1 detailed documentation & execution checks
 │   ├── task2_judge.md        # Task 2 detailed documentation & verdict rules
 │   ├── NOTES.md              # Python & Docker concepts reference
 │   ├── REVISION_NOTES.md     # Definitions and examples from the learning sessions
-│   ├── tests/                # Task 3: Unit tests; no Docker execution
+│   ├── tests/                # Tasks 3 and 4: Unit tests; no Docker execution
 │   │   ├── __init__.py
 │   │   └── test_judge.py
 │   ├── examples/             # Sample Python scripts (hello, loop, errors, etc.)
@@ -181,3 +182,62 @@ It uses `assert_called_once_with` to inspect the actual recorded call.
 Task 3 is complete: all eight required checks are implemented and passing.
 These unit tests check judge behavior; real Docker execution and cleanup are
 covered separately by the Task 1 and Task 2 demonstrations.
+
+---
+
+## Task 4: Multiple Cases (complete)
+
+`judge_many()` calls `judge_one()` for each input/expected-output path pair in
+the supplied order. It immediately returns when a case is not `ACCEPTED`.
+Case numbers start at 1; the timeout applies separately to each case.
+
+```python
+def judge_many(source_path: Path, cases: list, timeout_seconds: float) -> dict:
+    ...
+```
+
+The caller supplies a non-empty list of `(input_path, expected_output_path)`
+pairs. The function assumes that precondition; empty-list validation is not
+implemented. The existing CLI still invokes `judge_one()`; this milestone adds
+the multiple-case Python function, not a new command-line interface.
+
+All cases pass:
+
+```json
+{"verdict": "ACCEPTED", "failed_case": null}
+```
+
+Case 1 passes and case 2 fails:
+
+```json
+{"verdict": "RUNTIME_ERROR", "failed_case": 2}
+```
+
+In the second example, case 3 is not run. The success return belongs after the
+loop so a passing first case cannot prematurely accept the whole submission.
+
+### Tests and commands
+
+These tests patch `judge.judge_one`, keeping the real `judge_many()` logic.
+They use distinct path pairs; no input files need to be written because the
+mocked single-case judge never reads them.
+
+| Test | Behavior checked |
+| --- | --- |
+| `test_all_cases_accepted` | Three passing replies produce `ACCEPTED`, no failed case number, and three calls. |
+| `test_stops_at_first_failure` | A case-2 runtime error is preserved with case number 2; the recorded calls use the first two path pairs in order and contain no third call. |
+
+Run the two Task 4 tests from inside `tasks`:
+
+```bash
+python3 -m unittest tests.test_judge.TestJudge.test_all_cases_accepted tests.test_judge.TestJudge.test_stops_at_first_failure -v
+```
+
+Run the complete suite from inside `tasks`:
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+All 10 tests pass: eight from Task 3 and two from Task 4. Review also ran the
+suite with external process launches blocked, confirming Docker was not invoked.

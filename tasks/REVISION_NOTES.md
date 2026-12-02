@@ -228,6 +228,47 @@ The mocked runner does not parse the input or execute the source file. A test
 can therefore pass its verdict check even when the input text contains a typo.
 Checking the arguments supplied to the mock is a separate requirement.
 
+### `side_effect` is a keyword argument, not a Python keyword
+
+In a call such as `patch(..., side_effect=responses)`, the name on the left of
+`=` is a **keyword argument** used to configure the replacement mock. It is not
+a reserved Python keyword such as `if`, `for`, or `return`.
+
+```python
+responses = [
+    {"verdict": "ACCEPTED"},
+    {"verdict": "RUNTIME_ERROR"},
+]
+
+with patch("judge.judge_one", side_effect=responses) as mock_one:
+    # Call the real judge_many here.
+    ...
+```
+
+- `side_effect` on the left selects the mock's sequential-response behavior.
+- `responses` on the right is our variable containing the chosen values. That
+  variable could have another name; its name does not configure the mock.
+- With this list, the first call returns the acceptance dictionary and the
+  second returns the runtime-error dictionary.
+- A third call raises `StopIteration` because the list has no third response.
+  For this stopping test, that helps expose an unexpected extra call.
+
+### `return_value` versus `side_effect`
+
+| Configuration | What each call receives |
+| --- | --- |
+| `return_value=responses` | The entire list on every call |
+| `side_effect=responses` | The next list item on each successive call |
+
+Our `judge_many()` expects each `judge_one()` call to return one dictionary.
+Returning the whole list instead causes an error when the judge tries to read
+`result["verdict"]` from that list.
+
+If the list variable itself is named `side_effect`, the valid configuration is
+`side_effect=side_effect`: the left side names the configuration argument, and
+the right side names the variable. Calling the variable `responses` makes that
+distinction easier to read.
+
 ## 6. Paths, file contents, and UTF-8
 
 | Value | Meaning |

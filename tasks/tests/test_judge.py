@@ -1,7 +1,7 @@
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from unittest.mock import patch,call
 import judge
 class TestJudge(unittest.TestCase):
     def test_matching_output(self):
@@ -11,11 +11,11 @@ class TestJudge(unittest.TestCase):
             #input testcase
             input_path = test_dir/"input.txt"
             input_path.write_text("5 7\n", encoding="utf-8")
-            #expected output for the submitted program 
+            #expected output for the submitted program
             expected_output_path = test_dir/"expected.txt"
             expected_output_path.write_text("12\n", encoding="utf-8")
 
-            #dictionary holding the mock execution 
+            #dictionary holding the mock execution
             fake_execution = {
                 "status" : "OK",
                 "exit_code" : 0,
@@ -31,11 +31,11 @@ class TestJudge(unittest.TestCase):
                 actual_value = result["verdict"]
                 expected_value = "ACCEPTED"
                 self.assertEqual(actual_value, expected_value)
-    #testing a non matching output 
+    #testing a non matching output
     def test_wrong_output(self):
         """
         here we would want to test for a verdict wrong, where the mock_output
-        is set to  a wrong answer and asserted against 
+        is set to  a wrong answer and asserted against
         """
         with TemporaryDirectory() as folder:
             test_dir = Path(folder)
@@ -43,7 +43,7 @@ class TestJudge(unittest.TestCase):
             input_path.write_text("5 7\n", encoding="utf-8")
             expected_output_path = test_dir/"expected.txt"
             expected_output_path.write_text("12\n", encoding="utf-8")
-            #dictionary holding the mock execution 
+            #dictionary holding the mock execution
             fake_execution = {
                 "status" : "OK",
                 "exit_code" : 0,
@@ -211,4 +211,55 @@ class TestJudge(unittest.TestCase):
                 mock_run.assert_called_once_with(
                     source_path, expected_input, timeout_seconds
                 )
+    def test_all_cases_accepted(self):
+        source_path = Path("examples/input.py").resolve()
+        with TemporaryDirectory() as folder:
+            test_dir = Path(folder)
+            cases = []
+            for i in range(1,4):
+                case = (
+                    test_dir/f"test_cases/sum/input_{i}.txt",
+                    test_dir/f"test_cases/sum/expected_{i}.txt",
+                )
+                cases.append(case)
 
+            with patch("judge.judge_one", return_value = {"verdict": "ACCEPTED"}) as mock_one:
+                result = judge.judge_many(source_path,cases,2)
+                actual_value = result["verdict"]
+                expected_value = "ACCEPTED"
+                self.assertEqual(actual_value,expected_value)
+                self.assertIsNone(result["failed_case"])
+                self.assertEqual(mock_one.call_count,3)
+    def test_stops_at_first_failure(self):
+        source_path = Path("examples/input.py").resolve()
+        with TemporaryDirectory() as folder:
+            test_dir = Path(folder)
+            cases = []
+            for i in range(1,4):
+                case = (
+                    test_dir/f"test_cases/sum/input_{i}.txt",
+                    test_dir/f"test_cases/sum/expected_{i}.txt",
+                )
+                cases.append(case)
+
+            side_effect=[
+                {"verdict": "ACCEPTED"},
+                {"verdict": "RUNTIME_ERROR"},
+            ]
+            with patch("judge.judge_one", side_effect = side_effect) as mock_one:
+                result = judge.judge_many(source_path,cases,2)
+                actual_value = result["verdict"]
+                expected_value = "RUNTIME_ERROR"
+                self.assertEqual(actual_value,expected_value)
+                self.assertEqual(result["failed_case"],2)
+                self.assertEqual(mock_one.call_count,2) #stops at second case
+
+                expected_calls = [
+                    # First call should use case 1's paths.
+                    call(source_path, cases[0][0], cases[0][1], 2),
+
+                    # Second call should use case 2's paths.
+                    call(source_path, cases[1][0], cases[1][1], 2),
+                ]
+
+                self.assertEqual(mock_one.call_args_list, expected_calls)
